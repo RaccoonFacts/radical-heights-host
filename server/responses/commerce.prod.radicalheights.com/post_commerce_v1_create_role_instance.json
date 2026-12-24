@@ -1,0 +1,106 @@
+{
+  "success": true,
+  "response": {
+    "role_instance": {
+      "_id": 1,
+      "_key": 1,
+      "role_def_id": 1,
+      "name": "Breacher",
+      "customization_name": "axel",
+      "level": 1,
+      "xp": 0,
+      "selected": true
+    },
+    "role_instances": [
+      {
+        "_id": 1,
+        "_key": 1,
+        "role": {
+          "_id": 1,
+          "_key": 1,
+          "name": "Breacher",
+          "display_name": "Breacher",
+          "customization_name": "axel",
+          "level": 1,
+          "xp": 0,
+          "item_slots": [
+            {
+              "_id": "1",
+              "_key": "1",
+              "item_slot_name": "head",
+              "settable_on_create": true,
+              "default_equipped_item": {
+                "_id": "1001",
+                "_key": "1001",
+                "name": "Default Head",
+                "display_name": "Default Head",
+                "player_owned": true,
+                "item_image": "",
+                "item_slots": [],
+                "sku_list": []
+              }
+            },
+            {
+              "_id": "2",
+              "_key": "2",
+              "item_slot_name": "body",
+              "settable_on_create": true,
+              "default_equipped_item": {
+                "_id": "1002",
+                "_key": "1002",
+                "name": "Default Body",
+                "display_name": "Default Body",
+                "player_owned": true,
+                "item_image": "",
+                "item_slots": [],
+                "sku_list": []
+              }
+            }
+          ]
+        },
+        "role_instance": {
+          "_id": 1,
+          "_key": 1,
+          "role_def_id": 1,
+          "name": "Breacher",
+          "customization_name": "axel",
+          "level": 1,
+          "xp": 0,
+          "selected": true
+        },
+        "preferences": [
+          {
+            "_id": 1,
+            "_key": 1,
+            "preference": {
+              "head": {
+                "item": {
+                  "_id": "1001",
+                  "_key": "1001",
+                  "name": "Default Head",
+                  "display_name": "Default Head",
+                  "player_owned": true,
+                  "item_image": "",
+                  "item_slots": [],
+                  "sku_list": []
+                }
+              },
+              "body": {
+                "item": {
+                  "_id": "1002",
+                  "_key": "1002",
+                  "name": "Default Body",
+                  "display_name": "Default Body",
+                  "player_owned": true,
+                  "item_image": "",
+                  "item_slots": [],
+                  "sku_list": []
+                }
+              }
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "success": true,
+  "response": {
+    "items": [
+      {
+        "sku_list": [],
+        "item": {
+          "_key": "1001",
+          "name": "Default Head",
+          "display_name": "Default Head",
+          "player_owned": true,
+          "item_slots": [ { "_key": "1", "item_slot_name": "head" } ]
+        }
+      },
+      {
+        "sku_list": [],
+        "item": {
+          "_key": "1002",
+          "name": "Default Body",
+          "display_name": "Default Body",
+          "player_owned": true,
+          "item_slots": [ { "_key": "2", "item_slot_name": "body" } ]
+        }
+      }
+    ]
+  }
+}

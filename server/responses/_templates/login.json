@@ -1,0 +1,28 @@
+{
+  "_comment": "Template only - never served from _templates/. Copy it out to the filename logs/unmatched.log names for the login request. Field names are guesses; correct them from the request body and from what the frontend does next in cef3-*.log.",
+
+  "success": true,
+  "error": null,
+  "code": 0,
+
+  "accountId": "00000000-0000-0000-0000-000000000001",
+  "displayName": "RaccoonFacts",
+
+  "token": "offline-access-token",
+  "accessToken": "offline-access-token",
+  "refreshToken": "offline-refresh-token",
+  "sessionId": "00000000-0000-0000-0000-0000000000ff",
+  "expiresIn": 86400,
+
+  "xmpp": {
+    "host": "chat.prod.radicalheights.com",
+    "domain": "prod.radicalheights.com",
+    "url": "wss://chat.prod.radicalheights.com/websocket",
+    "jid": "RaccoonFacts@prod.radicalheights.com",
+    "password": "offline"
+  },
+
+  "environment": "prod",
+  "maintenance": false,
+  "serverStatus": "UP"
+}

@@ -1,0 +1,14 @@
+{
+  "success": true,
+  "response": {
+    "role_def_list": [
+      {
+        "_key": 1,
+        "name": "Breacher",
+        "display_name": "Breacher",
+        "customization_name": "axel",
+        "enabled": true
+      }
+    ]
+  }
+}

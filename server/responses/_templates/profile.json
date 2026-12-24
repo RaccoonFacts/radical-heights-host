@@ -1,0 +1,42 @@
+{
+  "_comment": "Template only - never served from _templates/. Copy it out to the filename logs/unmatched.log tells you. The two character fields are the one hard requirement already confirmed: the C++ runtime identity check reads CharName and wants exactly 'Breacher'; CustomizationName is the cosmetic system and wants 'axel'. Everything else here is a guess to be corrected against the real request/response shape in the log.",
+
+  "success": true,
+  "error": null,
+  "code": 0,
+
+  "accountId": "00000000-0000-0000-0000-000000000001",
+  "displayName": "RaccoonFacts",
+  "userName": "RaccoonFacts",
+  "email": "offline@localhost",
+
+  "character": {
+    "CharName": "Breacher",
+    "CustomizationName": "axel",
+    "level": 1,
+    "xp": 0
+  },
+
+  "characters": [
+    {
+      "CharName": "Breacher",
+      "CustomizationName": "axel",
+      "unlocked": true,
+      "selected": true
+    }
+  ],
+
+  "selectedCharacter": "Breacher",
+
+  "currency": {
+    "cash": 100000,
+    "premium": 100000
+  },
+
+  "inventory": [],
+  "unlocks": [],
+  "entitlements": [],
+
+  "gameDataReady": true,
+  "dataVersion": 1
+}

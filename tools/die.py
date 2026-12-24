@@ -1,0 +1,15 @@
+from watch import *
+s=Ctl(); bc,bp=snap(s); ix=s.index()
+dt=[o for l in ix.values() for o in l if s.name(o)=='DamageType' and 'Class' in s.cls(o)][0]
+pc=s.one('ShooterPlayerController'); me=s.q(pc+0x3a0); gm=s.one('GameMode_LMS_C')
+f=s.func(bp[0],'NetMulticastDeath'); p=s.q(f+0x38)
+while p: print(s.name(p),s.cls(p),hex(s.i(p+0x50)),s.i(p+0x34)); p=s.q(p+0x28)
+f=s.func(gm,'Killed'); p=s.q(f+0x38)
+while p: print('Killed',s.name(p),s.cls(p),hex(s.i(p+0x50)),s.i(p+0x34)); p=s.q(p+0x28)
+v=[p for p in bp if s.f(p+0x1144)<=0][0]; c=s.q(v+0x3d0); vps=s.q(v+0x3b8); l=loc(s,v)
+de=struct.pack('<QQ',0,dt)+bytes(0x10)
+print('kills',s.call(s.q(pc+0x3b8),'GetKills'),'deaths',s.call(vps,'GetDeaths'))
+if 'k' in sys.argv: s.call(gm,'Killed',500.0,pc,c,v,de,me); time.sleep(1); print('after Killed kills',s.call(s.q(pc+0x3b8),'GetKills'),'deaths',s.call(vps,'GetDeaths'))
+s.call(v,'NetMulticastDeath',500.0,de,me,struct.pack('<3f',*l),0,0,1,vps); time.sleep(3)
+print('dying',s.get(v,'bIsDying'),'ctl pawn',hex(s.q(c+0x3a0)),'alive?',s.call(vps,'IsPawnAlive'),'numalive',s.i(s.one('GameState_LMS_C')+0x8f4))
+time.sleep(5); snap(s)
