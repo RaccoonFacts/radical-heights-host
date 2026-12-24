@@ -1,16 +1,16 @@
-# Radical Heights Host: play Radical Heights again, with bots or friends
+# Radical Heights Revival: play Radical Heights again, with bots or friends
 
 **Radical Heights** was the 80s-themed battle royale from Boss Key Productions. The studio closed in 2018 and the servers
 were shut down. This free mod brings it back: **your own PC hosts the match, friends can join, and bots fill every empty seat.**
-No server, no account, no login.
+No server, no account, no login. The program it installs is called "Radical Heights Host".
 
-### [⬇ Download the installer](https://github.com/RaccoonFacts/radical-heights-host/releases/latest/download/RadicalHeightsHost-Setup.exe)
+### [⬇ Download the installer](https://github.com/RaccoonFacts/radical-heights-revival/releases/latest/download/RadicalHeightsHost-Setup.exe)
 
 ![Mid-jump next to a second player](docs/images/jump.png)
 
 ## Play in 3 steps
 
-1. **Download** [RadicalHeightsHost-Setup.exe](https://github.com/RaccoonFacts/radical-heights-host/releases/latest/download/RadicalHeightsHost-Setup.exe) and open it.
+1. **Download** [RadicalHeightsHost-Setup.exe](https://github.com/RaccoonFacts/radical-heights-revival/releases/latest/download/RadicalHeightsHost-Setup.exe) and open it.
 2. Press **INSTALL**. It looks for the game in your Steam folders. If it can't find it, press Browse.
 3. Press **PLAY**, then **HOST A MATCH**.
 
@@ -82,7 +82,7 @@ starts nothing if yours is different.
 
 Everything was tested with two copies of the game on **one** PC. These have not been tried: two separate PCs, play over the
 internet, more than two real players, and a controller. The installer was tested on one PC, against a copy of the game with its
-original settings. If you try any of these, [tell me how it went](https://github.com/RaccoonFacts/radical-heights-host/issues).
+original settings. If you try any of these, [tell me how it went](https://github.com/RaccoonFacts/radical-heights-revival/issues).
 
 Known gaps: gear slots 4 to 6 stay locked, and the Report button does nothing useful.
 
