@@ -1,95 +1,107 @@
-# Radical Heights Host
+# Radical Heights Host: play Radical Heights again, with bots or friends
 
-Radical Heights was a 2018 battle royale from Boss Key Productions. The studio closed and the servers went dark.
-This mod makes it playable again: **your own PC hosts the match, friends can join you, and bots fill every empty seat.**
+**Radical Heights** was the 80s-themed battle royale from Boss Key Productions. The studio closed in 2018 and the servers
+were shut down. This free mod brings it back: **your own PC hosts the match, friends can join, and bots fill every empty seat.**
+No server, no account, no login.
+
+### [⬇ Download the installer](https://github.com/RaccoonFacts/radical-heights-host/releases/latest/download/RadicalHeightsHost-Setup.exe)
 
 ![Mid-jump next to a second player](docs/images/jump.png)
+
+## Play in 3 steps
+
+1. **Download** [RadicalHeightsHost-Setup.exe](https://github.com/RaccoonFacts/radical-heights-host/releases/latest/download/RadicalHeightsHost-Setup.exe) and open it.
+2. Press **INSTALL**. It looks for the game in your Steam folders. If it can't find it, press Browse.
+3. Press **PLAY**, then **HOST A MATCH**.
+
+You need Windows 10 or 11 and **your own copy of the game already on your PC**. No game files are included here, and
+please don't ask for them. Steam doesn't have to be running.
+
+Windows may say "Windows protected your PC", because the installer isn't signed. If you're happy to go on, press
+**More info**, then **Run anyway**. All the source code is on this page if you'd rather check it or build it yourself.
+
+| The installer | The launcher |
+|---|---|
+| ![Installer](docs/images/installer.png) | ![Launcher](docs/images/launcher.png) |
+
+## Controls
+
+| Key | What it does |
+|---|---|
+| Space | Jump (stand up first) |
+| 1, 2, 3 | Your three guns |
+| X | Fists |
+| Stand on a present box or vending machine | Get a random gun |
+
+Solid pink ground is a closed zone. It hurts. Get out.
+
+## Play with friends
+
+1. Everyone installs the same version.
+2. One person presses **HOST A MATCH** and shares the address the launcher shows.
+3. The others type it in and press **JOIN**.
+
+- You can join while the host is waiting, and for the first 2 minutes of the match. Later than that, you watch until the next one.
+- **Not in the same house?** Put [Tailscale](https://tailscale.com) (free) on every PC and use the Tailscale address, or forward UDP port 7777 on the host's router.
+- If Windows asks the host about the firewall, press **Allow**.
 
 ## What works
 
 - Full matches, from the drop to one winner, with the game's real results screen
-- Bots that loot, shoot, reload, run from closing zones and have names
-- A second player joining: walking, looting, shooting, reloading, dying and jumping all match on both screens
+- Bots with names that loot, shoot, reload and run from closing zones
 - Closing zones and zone damage
-- The next match starts by itself, and joined players reconnect
-- **Jumping.** The game shipped with it switched off; this turns it back on (Space)
+- Three guns at once, and jumping, which the game shipped with switched off
+- Picking your own player name
+- The next match starts by itself, and friends come along
 
 | | |
 |---|---|
-| ![Dropping in](docs/images/drop.png) Dropping in | ![Loot](docs/images/loot.png) Finding a gun |
+| ![Dropping in](docs/images/drop.png) Dropping in | ![Three guns](docs/images/three-guns.png) Carrying three guns |
 | ![Kill](docs/images/kill.png) Taking out a bot | ![Second player](docs/images/two-players.png) Two real players in one match |
-| ![Joined player](docs/images/joined-player.png) The joined player's screen | ![Closed zone](docs/images/closed-zone.png) A closed zone (solid pink: get out) |
-| ![Results](docs/images/results.png) Results screen | ![Launcher](docs/images/launcher.png) The launcher |
+| ![Joined player](docs/images/joined-player.png) The joined player's screen | ![Closed zone](docs/images/closed-zone.png) A closed zone |
+| ![Knocked out](docs/images/results.png) Knocked out | ![Loot](docs/images/loot.png) Finding a gun |
 
-(Player names are covered in the screenshots.)
+## Questions
 
-## What has and hasn't been tested
+**Does it change my game?** No. It adds one folder, `RadicalHost`, next to the game. The mod is loaded into memory each time
+you play and is gone when you close the game. Your normal game settings aren't touched either.
 
-Tested with two copies of the game on **one** PC, driven by scripts.
+**How do I remove it?** Windows Settings > Apps > Radical Heights Host > Uninstall.
 
-Not tested: a second PC, play over the internet, more than two real players, a controller,
-or this setup guide on a fresh PC.
+**My antivirus complains.** The launcher loads a DLL into the running game. That is how the mod works, and some antivirus
+programs flag any tool that does it.
 
-## Known problems
+**It says I have a different build.** The mod only fits the last public build (Unreal Engine 4.13.2). It checks first and
+starts nothing if yours is different.
 
-- You can only carry one looted gun, and you get it by standing on a loot spot
-- "Exit to lobby" hangs, because there is no lobby. Wait about 25 seconds for the next match
-- "You were killed by" always shows the same placeholder name, and rank always shows "/100"
-- Friends can only join while the lobby timer is running
-- Everyone needs the same version of the mod
+**Does it contact the old servers?** The game's old server addresses are pointed at your own PC, so its usage reports go nowhere.
 
-## Setup
+**Is this official?** No. It's a fan project for game preservation, not connected to Boss Key Productions. Radical Heights belongs to its owners.
 
-You need your own copy of the game. **No game files are included here.** The mod only fits the last Steam build
-(engine 4.13.2, changelist 202793). You also need the [.NET 8 SDK](https://dotnet.microsoft.com/download).
+## Not tested yet
 
-`RNR` below means the game folder, usually `C:\Program Files (x86)\Steam\steamapps\common\RNR`.
+Everything was tested with two copies of the game on **one** PC. These have not been tried: two separate PCs, play over the
+internet, more than two real players, and a controller. The installer was tested on one PC, against a copy of the game with its
+original settings. If you try any of these, [tell me how it went](https://github.com/RaccoonFacts/radical-heights-host/issues).
 
-1. Copy `server` into the game folder and rename it, so you have `RNR\RNRServer`.
-2. Copy `dist\RadicalHost` into the game folder, so you have `RNR\RadicalHost`.
-3. In `RNR\RNRServer`, run `run.bat --certs-only`. This builds the login server and makes certificates just for your PC.
-4. In PowerShell **as administrator**, in the same folder:
-   `powershell -ExecutionPolicy Bypass -File setup.ps1`
-5. Back up `RNR\ShooterGame\Config\DefaultEngine.ini`, then set
-   `GameDefaultMap=/Game/Maps/WorldMap/worldmap` in it.
-6. Run `RNR\RadicalHost\RadicalHost.exe` and click **Host a match**.
+Known gaps: gear slots 4 to 6 stay locked, and the Report button does nothing useful.
 
-**What step 4 changes on your PC:** it makes Windows trust the certificate from step 3, adds it to the game's own trust
-list, and points the dead game servers' addresses at your PC in the hosts file. `setup.ps1 -Remove` undoes all of it.
-Never share your `certs` folder: it holds a private key your PC trusts.
+## For developers
 
-**If it stalls while starting:** the game also checks a list of Amazon server addresses. The PC this was made on had those
-(`ec2`, `dynamodb` and `sdb` addresses under `amazonaws.com`) pointed at `127.0.0.1` by hand in the hosts file, and the login
-server answers them. `setup.ps1` does not add them, and it isn't known whether they are needed. Pointing them at your
-own PC breaks real AWS tools there until you remove the lines.
-
-## Playing with friends
-
-The host clicks **Host a match** and shares the address the launcher shows. Friends type it in and click **Join** while the
-lobby timer is running. Outside your home network, use something like Tailscale, or forward UDP port 7777.
-
-Settings such as player count, bot accuracy and zone speed are in the launcher and in `rhhost.ini`.
-
-## How it works
-
-The released game had its server code partly removed. `rhmod.dll` is loaded into the running game and fills the gaps in
-memory: it opens a port, sends the world to joined players, scores shots, hands out loot, runs the zones and decides the
-winner. The game's program file is never changed.
+The released game had its server code partly removed. `rhmod.dll` fills the gaps in memory: it opens a port, sends the world to
+joined players, scores shots, hands out loot, runs the zones and decides the winner.
 
 | Folder | What it is |
 |---|---|
 | `mod/` | The mod (C++) |
-| `launcher/` | Host/join window (C#) |
-| `server/` | Offline login server that stands in for the dead one (C#) |
-| `tools/` | Rough test and research scripts (Python). Kept as they were used; paths may need editing |
-| `dist/` | Ready-built launcher and mod |
+| `launcher/` | Installer and launcher in one program (C#, .NET Framework 4.8) |
+| `server/` | Stand-in for the dead login server (C#). **Not needed to play**, kept for research |
+| `tools/` | Rough test and research scripts (Python), kept as they were used |
 
-## Building
+To build it:
 
-- Mod: `mod\build.bat core` makes `core.dll`; rename it to `rhmod.dll`. Edit the Visual Studio path in `build.bat` if yours differs.
-- Launcher: `dotnet build -c Release` in `launcher`
+1. Run `mod\build.bat core`. Edit the Visual Studio path inside if yours differs.
+2. Copy `mod\core.dll` to `launcher\rhmod.dll`.
+3. Run `dotnet build -c Release` in `launcher`.
 
-## Notes
-
-This is an unofficial fan project, not connected to Boss Key Productions. Radical Heights belongs to its owners.
-Some antivirus programs dislike any tool that loads a DLL into a game; the full source is here to check.
+Settings the window doesn't show are in `RadicalHost\rhhost.ini`. If something breaks, look at `launcher.log` and `rhhost.log` in the same folder.

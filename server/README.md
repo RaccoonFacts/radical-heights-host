@@ -1,5 +1,7 @@
 # RNR offline backend
 
+> **You do not need this to play.** The mod works without a login server. This is kept for anyone researching the old backend.
+
 A logging stub server for the dead Radical Heights backend. It terminates TLS on
 443/80 for every `*.radicalheights.com` and `*.rnr.corp.bosskey.com` host, logs
 every request the game makes, answers from editable files, and speaks just enough

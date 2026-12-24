@@ -4,6 +4,8 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include <math.h>
+#include <wchar.h>
+#include <wctype.h>
 static BYTE* B; static BYTE* cave; static int cn;
 static bool Near(){
     for(UINT64 a=((UINT64)B-0x100000)&~0xFFFFull; a>(UINT64)B-0x70000000ull; a-=0x10000)
@@ -75,7 +77,7 @@ static const char* Nm(U o){ // object name (ansi)
 static U Cls(U o){ return o?At<U>(o,0x10):0; }
 static bool IsA(U o,const char*n){ for(U c=Cls(o);c;c=At<U>(c,0x30)) if(!strcmp(Nm(c),n)) return true; return false; }
 static U Func(U o,const char*n){ for(U c=Cls(o);c;c=At<U>(c,0x30)) for(U p=At<U>(c,0x38);p;p=At<U>(p,0x28)) if(!strcmp(Nm(p),n)) return p; return 0; }
-static int Off(U st,const char*n){ for(U c=st;c;c=At<U>(c,0x30)) for(U p=At<U>(c,0x38);p;p=At<U>(p,0x28)) if(!strcmp(Nm(p),n)) return At<int>(p,0x50); return -1; }
+static int Off(U st,const char*n){ for(U c=st;c;c=At<U>(c,0x30)) for(U p=At<U>(c,0x38);p;p=At<U>(p,0x28)) if(!lstrcmpiA(Nm(p),n)) return At<int>(p,0x50); return -1; } // names ignore case, as in the engine
 static void PE(U o,U f,void*p){ ((void(*)(U,U,void*))At<U>(At<U>(o,0),0x1c8))(o,f,p); }
 struct Call{ U o,f; alignas(16) BYTE b[1024]; Call(U o_,const char*n):o(o_),f(Func(o_,n)){ memset(b,0,sizeof b); }
     template<class T> Call& Arg(const char*n,T v){ int x=f?Off(f,n):-1; if(x>=0) memcpy(b+x,&v,sizeof v); return *this; }
@@ -124,7 +126,8 @@ struct Fighter{ U ch; DWORD next; bool firing; DWORD reload; U w; DWORD last; };
 static Fighter& Fi(U ch){ for(auto&f:g_f){ if(f.ch==ch) return f; if(!f.ch){ f.ch=ch; f.next=0; f.firing=false; return f; } } return g_f[511]; }
 static int g_acc=35,g_hits;
 static void Load(U ch,U w,int spare){ int clip=At<int>(w,0x450); if(clip<=0) return; At<int>(w,0xb2c)=clip; if(spare) Call(ch,"AdjustAmmoByType").Arg("TypeToAdjust",At<BYTE>(w,0x448)).Arg("AmmoAmount",spare).Go(); }
-static void Hurt(U v,U by,float dmg){ Call(g_gps,"ApplyDamage").Arg("DamagedActor",v).Arg("BaseDamage",dmg).Arg("EventInstigator",At<U>(by,0x3d0)).Arg("DamageCauser",by).Arg("DamageTypeClass",g_dt).Go(); g_hits++; }
+static U NewGun(U ch){ U k=0; for(int t=0;t<20;t++){ k=g_guns[rand()%g_ng]; bool has=false; for(int i=0;i<At<int>(ch,0xbd8);i++) has|=Cls(At<U>(At<U>(ch,0xbd0),8*(U)i))==k; if(!has) break; } return k; } // never the same gun twice
+static void TellKiller(U victimPc,U killer); static void Hurt(U v,U by,float dmg){ Call(g_gps,"ApplyDamage").Arg("DamagedActor",v).Arg("BaseDamage",dmg).Arg("EventInstigator",At<U>(by,0x3d0)).Arg("DamageCauser",by).Arg("DamageTypeClass",g_dt).Go(); g_hits++; }
 // The dedicated server used to resolve bot shots and everybody's punches. Do it here.
 static void Fight(U ch,U*chs,int nc,bool bot,DWORD now){
     U sm=At<U>(ch,0x1120),st=sm?At<U>(sm,0x100):0,w=At<U>(ch,0xc48),c=At<U>(ch,0x3d0); if(!st||!w||!c) return;
@@ -166,7 +169,7 @@ static void Shoot(U ch,U*chs,int nc,DWORD now){
     if(sg) shots*=7; float d=(float)At<int>(w,0x870)*shots; float a=At<float>(w,0x858),e=At<float>(w,0x85c); if(e>a&&bt>a){ float k=(bt-a)/(e-a); if(k>1) k=1; d+=(At<int>(w,0x878)*shots-d)*k; } if(bz>62&&!sg){ float hm=At<float>(w,0x894); d*=hm>1?hm:1.5f; }
     float hp=At<float>(v,0x1144); Hurt(v,ch,d); Log(far_?"FRIEND hit for %d: hp %d -> %d%s":"PLAYER hit for %d: hp %d -> %d%s",(int)d,(int)hp,(int)At<float>(v,0x1144),bz>62?" (head)":"");
 }
-static int g_kills; static bool g_won; static DWORD g_wt;
+static DWORD g_started; static int g_late=120; static int g_kills; static bool g_won; static DWORD g_wt;
 static U g_dead[512]; static int g_nd; static void(*g_restart)(U,U);
 static void OneLife(U gm,U c){ for(int i=0;i<g_nd;i++) if(g_dead[i]==c) return; g_restart(gm,c); }
 static void HookRestart(U gm){ U*s=(U*)(At<U>(gm,0)+0x868); if(*s==(U)OneLife) return; if(*s!=(U)B+0x252ec0){ Log("restart slot not as expected"); return; }
@@ -180,7 +183,7 @@ static void Kill(U gm,U ch){
     Call(gm,"Killed").Arg("KillingDamage",100.f).Arg("Killer",k).Arg("KilledPlayer",c).Arg("KilledPawn",ch).Arg("DamageEvent",de).Arg("DamageCauser",kp).Go();
     Call(ch,"NetMulticastDeath").Arg("KillingDamage",100.f).Arg("DamageEvent",de).Arg("InstigatingPawn",kp).Arg("DamageCauserLocation",l).Arg("Seed",(int)GetTickCount()).Arg("DeadManPlayerState",ps).Go();
         if(c&&g_nd<512) g_dead[g_nd++]=c;
-    g_kills++; Log("death #%d: %s killed by %s",g_kills,Nm(ch),kp?Nm(kp):"nobody");
+    g_kills++; Log("death #%d: %s killed by %s",g_kills,Nm(ch),kp?Nm(kp):"nobody"); TellKiller(c,k&&k!=c?k:0);
 }
 // ---- closing zones: the game kept the schedule and the map/HUD side, but not the clock that drives it
 static int g_ph; static DWORD g_zt; static bool g_warn; static int g_zsp=100;
@@ -210,11 +213,11 @@ static void ZonesTick(U gs,U*chs,int nc,DWORD now){
 static int o_mode=-1;
 static void Release(U ch,const char*who){ U m=At<U>(ch,0x400); if(!m||!At<U>(ch,0xc48)) return; if(o_mode<0) o_mode=Off(Cls(m),"MovementMode"); if(o_mode<0||At<BYTE>(m,o_mode)) return;
     Call(m,"SetMovementMode").Arg("NewMovementMode",(BYTE)3).Arg("NewCustomMode",(BYTE)0).Go(); Log("%s released to fall, mode now %d",who,At<BYTE>(m,o_mode)); }
-static wchar_t g_join[128]; static int g_js; static DWORD g_jt;
+static wchar_t g_name[32]; static wchar_t g_join[128]; static int g_js; static DWORD g_jt;
 static void JoinTick(U w){ // guest: wait for the game to finish loading, then connect to the host
     DWORD now=GetTickCount(); if(!g_jt) g_jt=now; U gm=At<U>(w,0xf8),d=At<U>(w,0x38); static DWORD l;
     static U lw; if(w!=lw){ lw=w; g_jt=now; } // our own copy of the map is loaded: (re)connect. Covers the first join, a host that is not up yet, and the next match.
-    if(gm&&(IsA(gm,"ShooterGameMode_LastManStanding")||(g_js&&strstr(Nm(Cls(gm)),"Menu")))&&(int)(now-g_jt)>6000){ g_js++; g_jt=now+24000; RH_Join(g_join); }
+    if(gm&&(IsA(gm,"ShooterGameMode_LastManStanding")||(g_js&&strstr(Nm(Cls(gm)),"Menu")))&&(int)(now-g_jt)>6000){ g_js++; g_jt=now+24000; { static wchar_t to[200]; wsprintfW(to,g_name[0]?L"%s?RHName=%s":L"%s",g_join,g_name); RH_Join(to); } }
     U gs=At<U>(w,0x58); if(g_js&&!gm&&gs&&At<BYTE>(gs,0x525)){ U as=At<U>(At<U>(w,0x30),0xa0); int n=At<int>(At<U>(w,0x30),0xa8); for(int i=0;i<n;i++){ U a=At<U>(as,8*(U)i); if(a&&IsA(a,"ShooterPlayerController")&&At<U>(a,0x3a0)) { U me=At<U>(a,0x3a0); Release(me,"guest"); At<BYTE>(me,0x145d)=0; } } }
     if(now-l>5000){ l=now; Log("guest: world=%s net=%d hostSide=%d stage=%d actors=%d",Nm(w),d!=0,gm!=0,g_js,At<int>(At<U>(w,0x30),0xa8)); } }
 struct Swap{ U ch; int idx; DWORD at; int n; }; static Swap g_sw[32]; static int g_nsw; // tell a remote player's game to raise the gun it was just given
@@ -238,9 +241,51 @@ static void JumpKey(U w){
         U ic=At<U>(ch,0x128); if(!ic) continue; U b=At<U>(ic,0x168); int m=At<int>(ic,0x170); if(!b||m<1||m>200) continue;
         for(int k=0;k<m;k++){ U e=b+0xb0*(U)k,d; if(At<int>(e,8)!=ult||!(d=At<U>(e,0x40))) continue; U fn=At<U>(d,0x10)-(U)B; bool up=At<BYTE>(e,0x10)==1;
             if(fn!=(up?0x29fe00u:0x29fde0u)) continue; At<U>(d,0x10)=up?(U)JumpUp:(U)JumpDown; At<int>(e,8)=jmp; if(!up) Log("jump: key ready for %s",Nm(ch)); } } }
+// ---------------------------------------------------------------- results screen, names, leaving
+struct Txt{ U v[3]; };
+static void SetText(U block,const wchar_t*s){ static U lib; if(!lib) lib=FindObj("Default__KismetTextLibrary"); if(!lib) return; WStr f={s,lstrlenW(s)+1,lstrlenW(s)+1};
+    Call c(lib,"Conv_StringToText"); c.Arg("InString",f).Go(); int r=c.f?Off(c.f,"ReturnValue"):-1; if(r<0) return; Txt x=*(Txt*)(c.b+r); Call(block,"SetText").Arg("InText",x).Go(); }
+static wchar_t g_killer[64]; static U g_me; static bool g_meDead,g_remoteAlive; static int g_total,g_exit;
+static void PlayerNameOf(U pawn,wchar_t*out){ out[0]=0; U ps=pawn?At<U>(pawn,0x3b8):0; if(!ps) return; static int no=-1; if(no<0) no=Off(Cls(ps),"PlayerName"); if(no<0) return; wchar_t*n=At<wchar_t*>(ps,no); if(n) lstrcpynW(out,n,60); }
+// The two "back to the lobby" buttons led to a loading picture that never ends. A native UFunction handler just has to step over the call and return.
+static void Step(U stack){ U&code=At<U>(stack,0x20); code+=code!=0; }
+static void ExitClicked(U,U stack,void*){ Step(stack); g_exit=1; }
+static void LeaveClicked(U,U stack,void*){ Step(stack); g_exit=2; }
+// The host tells each player who got them, as an ordinary chat-style engine message that starts with RHK:
+static void TellKiller(U c,U killer){ if(!c||!IsA(c,"PlayerController")) return; wchar_t nm[64]; PlayerNameOf(killer,nm); if(At<BYTE>(c,0x98)!=2){ lstrcpyW(g_killer,nm); return; }
+    static wchar_t m[80]; wsprintfW(m,L"RHK:%s",nm); WStr s={m,lstrlenW(m)+1,lstrlenW(m)+1}; Call(c,"ClientMessage").Arg("S",s).Arg("MsgLifeTime",1.0f).Go(); }
+typedef void(*NativeFn)(U,U,void*); static NativeFn g_msg;
+static void OnMessage(U o,U stack,void*r){ if(!At<U>(stack,0x20)){ WStr s=*(WStr*)At<U>(stack,0x28); if(s.p&&s.n>=5&&!wcsncmp(s.p,L"RHK:",4)){ lstrcpynW(g_killer,s.p+4,60); Log("host says: killed by %S",g_killer); return; } } g_msg(o,stack,r); }
+static void HookButtons(){ static bool done; if(done) return; done=true; U a=At<U>((U)B,0x3ca7f20); int c=At<int>((U)B,0x3ca7f2c),n=0; for(int i=0;i<c;i++){ U o=At<U>(a,24*(U)i); if(!o||strcmp(Nm(Cls(o)),"Function")) continue; const char*f=Nm(o),*own=Nm(At<U>(o,0x20));
+    if(!strcmp(f,"ExitClicked")&&!strcmp(own,"ShooterEoMWidgetRNR")){ At<U>(o,0xb0)=(U)ExitClicked; n++; } else if(!strcmp(f,"ClientMessage")&&!strcmp(own,"PlayerController")){ g_msg=(NativeFn)At<U>(o,0xb0); At<U>(o,0xb0)=(U)OnMessage; n++; } else if(!strcmp(f,"LeaveMatch")&&!strcmp(own,"ShooterOptionsMenu")){ At<U>(o,0xb0)=(U)LeaveClicked; n++; } } Log("buttons fixed: %d",n); }
+static bool Shown(U o){ for(int i=0;o&&i<12;i++){ if(!strcmp(Nm(o),"/Engine/Transient")) return true; o=At<U>(o,0x20); } return false; }
+static void Results(bool host){ // fill in what the game left as sample text
+    U a=At<U>((U)B,0x3ca7f20); int c=At<int>((U)B,0x3ca7f2c); wchar_t tot[16]; wsprintfW(tot,L"/%d",g_total);
+    for(int i=0;i<c;i++){ U o=At<U>(a,24*(U)i); if(!o||(At<UINT32>(a,24*(U)i+8)&0x20000000)) continue; const char*n=Nm(o); int k=!strcmp(n,"KILLCARD_PLAYERNAME")?1:!strcmp(n,"EOM_RANK_NUMPLAYERS")?2:!strcmp(n,"EOM_TEXT_EXIT")?3:0; if(!k||!strstr(Nm(Cls(o)),"Text")||!Shown(o)) continue;
+        SetText(o,k==1?(g_killer[0]?g_killer:L"the closing zone"):k==2?tot:!host?L"QUIT GAME":g_remoteAlive?L"FRIEND PLAYING":L"NEXT MATCH"); } }
+static void Rename(U w,U pc,WStr s){ Call(At<U>(w,0xf8),"ChangeName").Arg("Controller",pc).Arg("NewName",s).Arg("bNameChange",false).Go(); }
+static void GuestNames(U w){ // a friend's chosen name travels in the join request ("?RHName=..."); the server code that handled renames is gone
+    U d=At<U>(w,0x38); if(!d) return; int n=At<int>(d,0x88); for(int i=0;i<n;i++){ U cn=At<U>(At<U>(d,0x80),8*(U)i); if(!cn) continue; U pc=At<U>(cn,0x90),ps=pc?At<U>(pc,0x3b8):0; wchar_t*u=At<wchar_t*>(cn,0x1a8); int len=At<int>(cn,0x1b0); if(!ps||!u||len<2||len>2000||u[len-1]) continue;
+        wchar_t*q=wcsstr(u,L"?RHName="); if(!q) continue; wchar_t b[24]; int k=0; for(q+=8;k<20&&(iswalnum(*q)||*q==L'_'||*q==L'-');q++) b[k++]=*q; b[k]=0; if(!k) continue;
+        static int no=-1; if(no<0) no=Off(Cls(ps),"PlayerName"); wchar_t*cur=no>0?At<wchar_t*>(ps,no):0; if(cur&&!lstrcmpW(cur,b)) continue; WStr s={b,k+1,k+1}; Rename(w,pc,s); Log("friend is called %S",b); } }
+static void LocalTick(U w,bool host){
+    HookButtons(); U gs=At<U>(w,0x58),lv=At<U>(w,0x30); if(!gs||!lv) return; DWORD now=GetTickCount(); static U lw; static bool shown; static DWORD l,nt; if(w!=lw){ lw=w; g_me=0; g_meDead=shown=false; g_killer[0]=0; g_total=0; g_exit=0; }
+    int in=At<int>(gs,0x3d8); if(in>g_total&&in<=200) g_total=in;
+    U pc=0,as=At<U>(lv,0xa0); int n=At<int>(lv,0xa8); bool meThere=false; for(int i=0;i<n;i++){ U a=At<U>(as,8*(U)i); if(!a) continue; if(a==g_me) meThere=true; if(!pc&&At<BYTE>(a,0x98)!=2&&IsA(a,"ShooterPlayerController")) pc=a; }
+    U ch=pc?At<U>(pc,0x3a0):0; if(ch&&ch!=g_me&&IsA(ch,"ShooterCharacter")&&!Dying(ch)){ g_me=ch; g_meDead=false; meThere=true; }
+    if(host&&ch&&At<int>(ch,0x8a8)==3){ static U sc; static int si; static DWORD st; if(sc!=ch||si!=At<int>(ch,0xbd8)||now-st>15000){ if(sc!=ch||si!=At<int>(ch,0xbd8)) st=now-14000; else st=now; sc=ch; si=At<int>(ch,0xbd8); Call(ch,"OnRep_CurrentWeaponSlots").Go(); } } // joined players get this notice from the network, the host has to be told: it unlocks slots 2 and 3 and their keys
+    if(g_me&&!g_meDead&&meThere&&Dying(g_me)){ g_meDead=true; Log("you died"); shown=true; }
+    if(At<BYTE>(gs,0x534)) shown=true; // match over: the winner sees the same screen
+    if(shown&&now-l>700){ l=now; Results(host); }
+    U ps=pc?At<U>(pc,0x3b8):0; if(ps&&g_name[0]&&now-nt>3000){ nt=now; wchar_t cur[64]; static int no=-1; if(no<0) no=Off(Cls(ps),"PlayerName"); wchar_t*q=no>0?At<wchar_t*>(ps,no):0; lstrcpynW(cur,q?q:L"",60); if(lstrcmpW(cur,g_name)){ WStr s={g_name,lstrlenW(g_name)+1,lstrlenW(g_name)+1};
+        if(host) Rename(w,pc,s); } }
+    if(host) GuestNames(w);
+    if(g_exit){ int e=g_exit; g_exit=0; Log("exit button %d",e); if(e==2||!host) Console(w,L"quit"); else if(!g_remoteAlive){ g_nt=0; Log("starting the next match (asked for)"); Console(w,L"open /Game/Maps/WorldMap/worldmap"); } }
+}
 static void Tick(){
     U w=World(); if(!w) return;
     JumpKey(w);
+    { bool guest=g_join[0]!=L'-'&&g_join[0]; if(!guest||!At<U>(w,0xf8)) LocalTick(w,!guest); if(World()!=w) return; }
     if(g_join[0]!=L'-'&&g_join[0]){ JoinTick(w); return; } U gm=At<U>(w,0xf8); if(!gm||!IsA(gm,"ShooterGameMode_LastManStanding")) return;
     U gs=At<U>(w,0x58); if(!gs) return;
     if(w!=g_lastWorld){
@@ -249,13 +294,13 @@ static void Tick(){
         At<int>(gm,0x4d8)=Cfg(L"PlayersToSkipWait",1); At<float>(gm,0x4d0)=(float)wait; At<float>(gm,0x4dc)=5.f; At<float>(gm,0x4a0)=(float)wait; At<float>(gm,0x4ec)=5.f;
         U ses=At<U>(gm,0x3e8); if(ses) At<int>(ses,0x39c)=total;
         U cv=At<U>((U)B,0x3ca8bd0); if(cv) At<int>(cv,0x80)=Cfg(L"MaxBots",99);
-        Scan(); HookRestart(gm); HookEnd(gm); g_endok=false; g_nd=0; g_kills=g_hits=0; memset(g_f,0,sizeof g_f); g_acc=Cfg(L"BotAccuracy",35); g_won=false; g_ph=-1; g_zsp=Cfg(L"ZoneSpeedPercent",150); if(g_zsp<10) g_zsp=10; srand(GetTickCount()); if(Cfg(L"HostForFriends",1)) RH_Listen(Cfg(L"Port",7777)); Log("match world ready: total=%d lobby=%ds data=%d",total,wait,g_data!=0);
+        Scan(); HookRestart(gm); HookEnd(gm); g_endok=false; g_started=0; g_remoteAlive=false; g_late=Cfg(L"LateJoinSeconds",120); g_nd=0; g_kills=g_hits=0; memset(g_f,0,sizeof g_f); g_acc=Cfg(L"BotAccuracy",35); g_won=false; g_ph=-1; g_zsp=Cfg(L"ZoneSpeedPercent",150); if(g_zsp<10) g_zsp=10; srand(GetTickCount()); if(Cfg(L"HostForFriends",1)) RH_Listen(Cfg(L"Port",7777)); Log("match world ready: total=%d lobby=%ds data=%d",total,wait,g_data!=0);
     }
     if(GetTickCount()-g_since<3000||!g_data) return;
     U lvl=At<U>(w,0x30), acts=At<U>(lvl,0xa0); int n=At<int>(lvl,0xa8); static U pcs[128],chs[256]; int np=0,nc=0;
     for(int i=0;i<n;i++){ U a=At<U>(acts,8*(U)i); if(!a||(At<BYTE>(a,0x150)&0)) continue;
         if(IsA(a,"ShooterPlayerController")){ if(np<128) pcs[np++]=a; } else if(IsA(a,"ShooterCharacter")&&nc<256&&At<U>(a,0x3d0)&&At<U>(a,0x178)&&!Dying(a)) chs[nc++]=a; }
-    for(int i=0;i<np;i++){ U pc=pcs[i],ps=At<U>(pc,0x3b8); if(!ps||At<U>(pc,0x3a0)||At<BYTE>(gs,0x525)) continue;
+    for(int i=0;i<np;i++){ U pc=pcs[i],ps=At<U>(pc,0x3b8); if(!ps||At<U>(pc,0x3a0)) continue; if(At<BYTE>(gs,0x525)){ bool out=!g_started||GetTickCount()-g_started>(DWORD)g_late*1000||g_won; for(int k=0;k<g_nd;k++) out|=g_dead[k]==pc; if(out) continue; }
         static U tried; static DWORD when; if(tried==pc&&GetTickCount()-when<4000) continue; tried=pc; when=GetTickCount();
         Call(pc,"ServerSetChosenClass").Arg("ClassIndex",0).Go(); if(!At<U>(pc,0x3a0)) Call(pc,"ServerRestartPlayer").Go();
         Call(pc,"ServerFullyLoaded").Go(); Log("player spawn: pawn=%s",Nm(At<U>(pc,0x3a0))); }
@@ -267,7 +312,7 @@ static void Tick(){
         U st=At<U>(sm,0x100); if(st&&!strcmp(Nm(Cls(st)),"ShooterState_Spawn")&&!IsA(At<U>(ch,0x3d0),"PlayerController")&&At<BYTE>(At<U>(gm,0x3e8)?gs:gs,0x525)&&Landed(ch)) ((void(*)(U,U))(B+0x2914c0))(ch,g_ready); }
     NameBots(gm,chs,nc);
     if(At<BYTE>(gs,0x525)){
-        DWORD now=GetTickCount(); int alive=0; At<float>(gm,0x4cc)=At<float>(gm,0x3e4)=1e9f; // one life
+        DWORD now=GetTickCount(); if(!g_started) g_started=now; g_remoteAlive=false; for(int i=0;i<np;i++) if(At<BYTE>(pcs[i],0x98)==2&&At<U>(pcs[i],0x3a0)&&!Dying(At<U>(pcs[i],0x3a0))) g_remoteAlive=true; int alive=0; At<float>(gm,0x4cc)=At<float>(gm,0x3e4)=1e9f; // one life
         U cv=At<U>((U)B,0x3ca8bd0); if(cv&&At<int>(cv,0x80)&&nc>1){ At<int>(cv,0x80)=0; At<int>(gm,0x568)=0; Log("match full: %d in, %d real players; bot refill off",nc,np); }
         for(int i=0;i<nc;i++){ U ch=chs[i]; if(At<float>(ch,0x1144)>0) alive++; }
         for(int i=0;i<nc;i++) if(At<float>(chs[i],0x1144)<=0){ if(!alive){ alive=1; At<float>(chs[i],0x1144)=1.f; } else Kill(gm,chs[i]); } // somebody always wins
@@ -279,12 +324,13 @@ static void Tick(){
         if(!g_won&&alive==1&&g_kills>0){ g_won=true; g_wt=now; for(int i=0;i<nc;i++) if(!Dying(chs[i])) Log("WINNER: %s (%s)",Nm(chs[i]),IsA(At<U>(chs[i],0x3d0),"PlayerController")?"PLAYER":"bot"); }
         if(g_won&&!g_endok&&now-g_wt>3000){ g_endok=true; g_nt=now; EndGate(gm); }
         { static int nx=-1; if(nx<0) nx=Cfg(L"NextMatchSeconds",25); if(g_endok&&g_nt&&nx>0&&now-g_nt>(DWORD)nx*1000){ g_nt=0; Log("starting the next match"); Console(w,L"open /Game/Maps/WorldMap/worldmap"); return; } }
-        for(int i=0;i<nc;i++){ U ch=chs[i],c=At<U>(ch,0x3d0); if(Dying(ch)||!At<U>(ch,0xc48)) continue; bool bot=IsA(c,"ShooterBotAIController"); Fight(ch,chs,nc,bot,now); if(!bot) Shoot(ch,chs,nc,now); At<BYTE>(ch,0x145d)=0; // weapons were locked for the drop
+        for(int i=0;i<nc;i++){ U ch=chs[i],c=At<U>(ch,0x3d0); if(Dying(ch)||!At<U>(ch,0xc48)) continue; bool bot=IsA(c,"ShooterBotAIController"); Fight(ch,chs,nc,bot,now); if(!bot){ Shoot(ch,chs,nc,now); if(At<int>(ch,0x8a8)<3) At<int>(ch,0x8a8)=3; } // three gun slots, no padlocks
+            At<BYTE>(ch,0x145d)=0; // weapons were locked for the drop
             bool rl=bot&&strstr(Nm(Cls(At<U>(At<U>(ch,0x1120),0x100))),"Reload"); // bots also top up half-full guns; the server used to finish that
             if(bot&&At<int>(At<U>(ch,0xc48),0x450)>0&&(rl||At<int>(At<U>(ch,0xc48),0xb2c)<=0)){ Fighter&f=Fi(ch); if(!f.reload) f.reload=now; else if(now-f.reload>2500){ Load(ch,At<U>(ch,0xc48),0); f.reload=0; if(rl&&g_ready) ((void(*)(U,U))(B+0x2914c0))(ch,g_ready); } } else if(bot) Fi(ch).reload=0; if(!Landed(ch)) continue;
             float*l=Loc(ch); // standing on a loot spot: take a gun (the client build has no code left that hands out loot)
-            if(At<int>(ch,0xbd8)<2) for(int j=0;j<g_nl;j++){ Spot&s=g_loot[j]; if(s.used&&now-s.used<60000) continue; if(!Live(s)) continue; float*q=Loc(s.o);
-                if(D2(l,q)<250.f*250.f&&fabsf(l[2]-q[2])<250){ s.used=now; U g=g_ng?Give(w,ch,g_guns[rand()%g_ng]):0; if(g) Load(ch,g,bot?400:90); ((void(*)(U,int))(B+0x2a7da0))(ch,At<int>(ch,0xbd8)-1); if(!bot&&At<BYTE>(c,0x98)==2){ Swap&q=g_sw[g_nsw++&31]; q.ch=ch; q.idx=At<int>(ch,0xbd8)-1; q.at=now+1500; q.n=0; }
+            if(At<int>(ch,0xbd8)<(bot?2:4)) for(int j=0;j<g_nl;j++){ Spot&s=g_loot[j]; if(s.used&&now-s.used<60000) continue; if(!Live(s)) continue; float*q=Loc(s.o);
+                if(D2(l,q)<250.f*250.f&&fabsf(l[2]-q[2])<250){ s.used=now; U g=g_ng?Give(w,ch,NewGun(ch)):0; if(g) Load(ch,g,bot?400:90); ((void(*)(U,int))(B+0x2a7da0))(ch,At<int>(ch,0xbd8)-1); if(!bot&&At<BYTE>(c,0x98)==2){ Swap&q=g_sw[g_nsw++&31]; q.ch=ch; q.idx=At<int>(ch,0xbd8)-1; q.at=now+1500; q.n=0; }
                     static int c2; if(!bot||c2++<10) Log("%s looted %s",bot?"bot":"PLAYER",Nm(g)); break; } }
             if(!bot||(now/250+i)%4) continue; U m=Mind(c); if(!m||(strcmp(Nm(Cls(m)),"ShooterAIState_Patrolling")&&strcmp(Nm(Cls(m)),"ShooterAIState_FleeToSafeZone"))) continue;
             { U mv=At<U>(ch,0x400); float vx=At<float>(mv,0x114),vy=At<float>(mv,0x118); if(vx*vx+vy*vy>50.f*50.f) continue; } // already on the way somewhere
@@ -298,13 +344,14 @@ static void Tick(){
 static LONG Ef(EXCEPTION_POINTERS*e){ Log("EXCEPTION %x at rva %x",e->ExceptionRecord->ExceptionCode,(DWORD)((U)e->ExceptionRecord->ExceptionAddress-(U)B)); return EXCEPTION_EXECUTE_HANDLER; }
 static void CALLBACK TimerCb(HWND,UINT,UINT_PTR,DWORD){ static bool busy; if(busy) return; busy=true; __try{ Tick(); }__except(Ef(GetExceptionInformation())){} busy=false; }
 void OnReady(HWND h){ PostMessageW(h,RHMSG+1,0,(LPARAM)TimerCb); }
+static int AllowLateJoin(){ BYTE*p=B+0x25089b; if(p[0]!=0x0f||p[1]!=0x85) return 0; DWORD o; VirtualProtect(p,2,PAGE_EXECUTE_READWRITE,&o); p[0]=0x90; p[1]=0xe9; VirtualProtect(p,2,o,&o); return 1; } // the match kicked anyone who arrived after the drop
 extern "C" __declspec(dllexport) int g_patched=0;
 struct Boot{ Boot(){
     B=(BYTE*)GetModuleHandleW(0); if(!Near()) return;
     static const UINT32 L[]={0x425aa0,0x426720,0x426400};
     for(UINT32 r:L) g_patched+=SkipOnHost(r);
-    g_patched+=RestoreServerMovement(); g_patched+=FixNetMode(); g_patched+=FixIsLocal(); g_patched+=RestoreJump();
+    g_patched+=RestoreServerMovement(); g_patched+=FixNetMode(); g_patched+=FixIsLocal(); g_patched+=RestoreJump(); g_patched+=AllowLateJoin();
     HMODULE me; GetModuleHandleExW(6,(LPCWSTR)&g_patched,&me); GetModuleFileNameW(me,g_dir,MAX_PATH); wchar_t*e=g_dir; for(wchar_t*q=g_dir;*q;q++) if(*q==L'\\') e=q+1; *e=0;
-    { wchar_t p[MAX_PATH]; lstrcpyW(p,g_dir); lstrcatW(p,L"rhhost.ini"); GetPrivateProfileStringW(L"Host",L"JoinAddress",L"-",g_join,120,p); } // decide host or guest right now
-    AddVectoredExceptionHandler(1,Veh); Log("---- rhhost loaded, patches=%d",g_patched);
+    { wchar_t p[MAX_PATH]; lstrcpyW(p,g_dir); lstrcatW(p,L"rhhost.ini"); GetPrivateProfileStringW(L"Host",L"JoinAddress",L"-",g_join,120,p); GetPrivateProfileStringW(L"Host",L"PlayerName",L"",g_name,21,p); int k=0; for(wchar_t*q=g_name;*q;q++) if(iswalnum(*q)||*q==L'_'||*q==L'-') g_name[k++]=*q; g_name[k]=0; } // decide host or guest right now
+    AddVectoredExceptionHandler(1,Veh); Log("---- Radical Heights Host 1.0.0 loaded, patches=%d",g_patched);
 } } g_boot;

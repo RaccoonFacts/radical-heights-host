@@ -1,12 +1,31 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
+    <TargetFramework>net48</TargetFramework>
     <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
+    <ImplicitUsings>disable</ImplicitUsings>
     <PlatformTarget>x64</PlatformTarget>
-    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AssemblyName>RadicalHost</AssemblyName>
+    <AssemblyTitle>Radical Heights Host</AssemblyTitle>
+    <Product>Radical Heights Host</Product>
+    <Company>RaccoonFacts</Company>
+    <Version>1.0.0</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+    <DebugType>none</DebugType>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <Reference Include="Microsoft.CSharp" />
+    <EmbeddedResource Include="rhmod.dll" LogicalName="rhmod.dll" />
+    <EmbeddedResource Include="Engine.ini" LogicalName="Engine.ini" />
+    <EmbeddedResource Include="Game.ini" LogicalName="Game.ini" />
+    <EmbeddedResource Include="rhhost.ini" LogicalName="rhhost.ini" />
+    <EmbeddedResource Include="README.txt" LogicalName="README.txt" />
+  </ItemGroup>
 </Project>
